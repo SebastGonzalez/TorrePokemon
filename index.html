@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Torre Pokémon Profesional</title>
+    <style>
+        :root {
+            --bg: #1a1a1a;
+            --card-bg: #333;
+            --accent-si: #2ecc71;
+            --accent-no: #95a5a6;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: white;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Evita que toda la página haga scroll */
+        }
+
+        /* Buscador Fijo Arriba */
+        .header-controls {
+            background: #2d2d2d;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            flex-shrink: 0;
+        }
+
+        input {
+            padding: 12px;
+            border-radius: 5px;
+            border: 2px solid #444;
+            width: 280px;
+            font-size: 1rem;
+            background: #444;
+            color: white;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--accent-si); }
+
+        .btn-group { margin-top: 10px; }
+
+        button {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            margin: 0 5px;
+            transition: 0.2s;
+        }
+
+        .btn-si { background: var(--accent-si); color: white; }
+        .btn-no { background: var(--accent-no); color: white; }
+        button:hover { opacity: 0.8; transform: translateY(-2px); }
+
+        /* Contenedor de Columnas con Scroll Independiente */
+        .main-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 20px;
+            flex-grow: 1;
+            overflow: hidden; /* Importante para que el scroll interno funcione */
+        }
+
+        .column-wrapper {
+            flex: 1;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            background: #252525;
+            border-radius: 10px;
+            border: 2px solid #444;
+        }
+
+        .column-title {
+            text-align: center;
+            padding: 10px;
+            margin: 0;
+            background: #2d2d2d;
+            border-radius: 10px 10px 0 0;
+            border-bottom: 2px solid #444;
+        }
+
+        .tower {
+            padding: 15px;
+            overflow-y: auto; /* Aquí ocurre la magia del scroll */
+            display: flex;
+            flex-direction: column-reverse; /* El último añadido arriba */
+            gap: 10px;
+        }
+
+        /* Estilo de la Carta (basado en tu imagen) */
+        .pokemon-card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-left: 6px solid;
+            min-height: 80px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .card-si { border-left-color: var(--accent-si); }
+        .card-no { border-left-color: var(--accent-no); }
+
+        .pokemon-card span {
+            font-size: 1.3rem;
+            font-weight: bold;
+            text-transform: capitalize;
+        }
+
+        .pokemon-card img {
+            width: 70px;
+            image-rendering: pixelated; /* Para que se vean nítidos los sprites */
+        }
+
+        .grayscale { filter: grayscale(100%); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="header-controls">
+        <h1>Torre Pokémon</h1>
+        <input type="text" id="poke-name" list="poke-list" placeholder="Escribe un Pokémon...">
+        <datalist id="poke-list">
+            <option value="Pikachu">
+            <option value="Charizard">
+            <option value="Lucario">
+            <option value="Gengar">
+            <option value="Bulbasaur">
+            <option value="Eevee">
+            </datalist>
+
+        <div class="btn-group">
+            <button class="btn-si" onclick="addToTower(true)">SÍ</button>
+            <button class="btn-no" onclick="addToTower(false)">NO</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="column-wrapper">
+            <h2 class="column-title" style="color: var(--accent-si);">SÍ</h2>
+            <div class="tower" id="tower-si"></div>
+        </div>
+
+        <div class="column-wrapper">
+            <h2 class="column-title" style="color: var(--accent-no);">NO</h2>
+            <div class="tower" id="tower-no"></div>
+        </div>
+    </div>
+
+    <script>
+        // Cargar lista de autocompletado al inicio
+        async function loadAutocomplete() {
+            try {
+                const response = await fetch('https://pokeapi.co/api/v2/pokemon?limit=1000');
+                const data = await response.json();
+                const datalist = document.getElementById('poke-list');
+                datalist.innerHTML = data.results
+                    .map(p => `<option value="${p.name}">`)
+                    .join('');
+            } catch (e) { console.log("Error cargando sugerencias"); }
+        }
+        loadAutocomplete();
+
+        async function addToTower(isSi) {
+            const input = document.getElementById('poke-name');
+            const name = input.value.toLowerCase().trim();
+            const tower = document.getElementById(isSi ? 'tower-si' : 'tower-no');
+
+            if (!name) return;
+
+            try {
+                const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${name}`);
+                if (!response.ok) throw new Error();
+                
+                const data = await response.json();
+                const sprite = data.sprites.front_default;
+
+                const card = document.createElement('div');
+                card.className = `pokemon-card ${isSi ? 'card-si' : 'card-no'}`;
+                
+                card.innerHTML = `
+                    <span>${data.name}</span>
+                    <img src="${sprite}" class="${isSi ? '' : 'grayscale'}" alt="${data.name}">
+                `;
+
+                tower.appendChild(card);
+                input.value = "";
+                input.focus();
+            } catch (error) {
+                alert("¡Ups! Nombre incorrecto. Usa las sugerencias.");
+            }
+        }
+    </script>
+</body>
+</html>
